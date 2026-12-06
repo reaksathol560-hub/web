@@ -1,37 +1,10 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL;
+import { apiRequest, jsonOptions } from "./client.js";
 
-//READ
-export const getMenuItems = async () => {
-  const response = await fetch(`${API_BASE_URL}/menu`);
-  const data = await response.json();
-  return data;
+const endpoint = "/menuItems";
+export const getMenuItems = (params = {}) => {
+  const query = new URLSearchParams(params).toString();
+  return apiRequest(`${endpoint}${query ? `?${query}` : ""}`);
 };
-
-//
-export const createMenuItems = async (formData) => {
-  const response = await fetch(`${API_BASE_URL}/menu`, {
-    method: "POST",
-    body: formData,
-  });
-  const data = await response.json();
-  return data;
-};
-
-// UPDATE
-export const updateMenuItems = async (id, formData) => {
-  const response = await fetch(`${API_BASE_URL}/menu/${id}`, {
-    method: "PUT",
-    body: formData,
-  });
-  const data = await response.json();
-  return data;
-};
-
-// DELETE
-export const deleteMenuItems = async (id) => {
-  const response = await fetch(`${API_BASE_URL}/menu/${id}`, {
-    method: "DELETE",
-  });
-  const data = await response.json();
-  return data;
-};
+export const createMenuItems = (data) => apiRequest(endpoint, jsonOptions("POST", data));
+export const updateMenuItems = (id, data) => apiRequest(`${endpoint}/${id}`, jsonOptions("PUT", data));
+export const deleteMenuItems = (id) => apiRequest(`${endpoint}/${id}`, { method: "DELETE", headers: { Accept: "application/json" } });

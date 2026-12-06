@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\User; // 1. Added Model Import
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash; // Added Hash import for passwords
 
 class user_loginController extends Controller
 {
@@ -49,18 +48,15 @@ class user_loginController extends Controller
      */
     public function store(Request $request)
     {
-        // 3. Changed 'require' to 'required'
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'password'=> 'required|string|min:8',
-            'role' => 'required|in:admin,staff',
+            'email' => 'required|email|max:255|unique:user_login,email',
+            'password' => 'required|string|min:6',
+            'role' => 'sometimes|in:admin,staff',
         ]);
 
-        // 4. Hash the password before saving to the database!
-        $validated['password'] = Hash::make($validated['password']);
-
         $user_login = User::create($validated);
-        
+
         return $user_login;
     }
 
@@ -85,13 +81,14 @@ class user_loginController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $validate = $request-> validate([
-            'name' => 'required|string|max:255',
-            'password'=> 'required|string|min:8',
-            'role' => 'required|in:admin,staff',
+        $validate = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'email' => 'sometimes|required|email|max:255|unique:user_login,email,' . $id,
+            'password' => 'sometimes|required|string|min:6',
+            'role' => 'sometimes|required|in:admin,staff',
         ]);
 
-        $user_login = User::findOrfail($id);
+        $user_login = User::findOrFail($id);
         $user_login->update($validate);
         return $user_login;
     }

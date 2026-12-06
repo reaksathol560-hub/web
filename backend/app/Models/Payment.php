@@ -26,4 +26,13 @@ class Payment extends Model
         return $this->belongsTo(Order::class);
     }
 
+    /**
+     * Generate a fallback transaction ID matching the seeded TXN-<METHOD>-... format.
+     */
+    public static function generateTransactionId(string $method = 'Cash'): string
+    {
+        $prefix = strtoupper(str_replace(' ', '', $method));
+        return 'TXN-' . $prefix . '-' . strtoupper(uniqid());
+    }
+
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use App\Models\Category;
 use Exception;
@@ -68,7 +69,7 @@ class CategoryController extends Controller
             // Validate incoming request data first
             $validate = $request->validate([
                              // categories=table, name=column, $id - mean that to ignore this ID if the name/column is already existed or have the same name
-                'name' => 'required|string|max:255|categories,name,'. $id,
+                'name' => 'required|string|max:255|unique:categories,name,'. $id,
 
             ]);
 

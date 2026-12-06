@@ -10,6 +10,8 @@ import CreateOrderPage from "./pages/CreateOrderPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import OrderLayout from "./pages/OrderLayout.jsx";
 import TablePage from "./pages/TablePage.jsx";
+import PaymentPage from "./pages/PaymentPage.jsx";
+import ReportPage from "./pages/ReportPage.jsx";
 
 import "./index.css";
 
@@ -25,6 +27,8 @@ function App() {
         <Route path="/category" element={<CategoriesPage />} />
         <Route path="/menu" element={<MenuPage />} />
         <Route path="/table" element={<TablePage />} />
+        <Route path="/payment" element={<PaymentPage />} />
+        <Route path="/report" element={<ReportPage />} />
 
 
         {/* Order Routes */}

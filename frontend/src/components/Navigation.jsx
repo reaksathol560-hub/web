@@ -18,7 +18,7 @@ function Navigation({ isCollapsed }) {
   const navigate = useNavigate();
 
   const menuItems = [
-    { key: "/", icon: <HomeOutlined />, label: "Dashboard" },
+    { key: "/dashboard", icon: <HomeOutlined />, label: "Dashboard" },
     {
       key: "orders-group",
       icon: <PlusCircleOutlined />,
@@ -52,6 +52,12 @@ function Navigation({ isCollapsed }) {
 
   const handleMenuClick = ({ key }) => {
     if (key === "logout") {
+      const token = localStorage.getItem("auth_token");
+      if (token) fetch(`${(import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api").replace(/\/$/, "")}/logout`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      }).catch(() => {});
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("auth_user");
       navigate("/");
       return;
     }

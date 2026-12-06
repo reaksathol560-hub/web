@@ -1,4 +1,3 @@
-import React from "react";
 import { Card, Typography, Tag } from "antd";
 
 const { Title } = Typography;
@@ -10,7 +9,7 @@ const TableCard = ({ table, onClick, getStatusColor }) => {
       onClick={() => onClick(table)}
       style={{ textAlign: "center", cursor: "pointer" }}
     >
-      <Title level={4}>TABLE {table.number}</Title>
+      <Title level={4}>TABLE {table.table_number}</Title>
       <p>{table.capacity} Seats</p>
       <Tag color={getStatusColor(table.status)}>{table.status}</Tag>
     </Card>

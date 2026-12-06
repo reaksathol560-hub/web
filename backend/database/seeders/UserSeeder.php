@@ -92,10 +92,21 @@ class UserSeeder extends Seeder
                 'email'=> 'example8@gmail.com',
                 'password'=>'123456789' 
             ],
+            [
+                'name' => 'Sreysoth',
+                'role' => 'admin',
+                'email' => 'sreysoth@gmail.com',
+                'password' => '123456',
+            ],
         ];
 
         foreach($users as $user){
-            User::create($user);
+            $attributes = $user;
+            unset($attributes['id']);
+            User::updateOrCreate(
+                ['email' => $user['email']],
+                $attributes
+            );
         }
     }
 }

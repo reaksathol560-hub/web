@@ -1,18 +1,17 @@
-import React from "react";
-import DefualtImage from "../assets/uploadImage.png";
+import { useState } from "react";
+import DefaultImage from "../assets/uploadImage.png";
 
-const ImageUpload = () => {
-  const { avatarURL, setAvatarURL } = useState();
-  return  (
-    <div className="relative h-96 w-96">
-    <img
-    src={avatarURL}
-    alt = "Avatar"
-    className = "h-96 w-96"
-    />   
-  </div>
-  )
-  
+export default function ImageUpload({ onChange }) {
+  const [preview, setPreview] = useState(DefaultImage);
+  const handleChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setPreview(URL.createObjectURL(file));
+    onChange?.(file);
+  };
+  return <label className="flex flex-col items-center gap-3 cursor-pointer">
+    <img src={preview} alt="Selected upload preview" className="h-40 w-40 object-cover rounded-lg" />
+    <span className="text-sm text-gray-600">Choose image</span>
+    <input type="file" accept="image/*" onChange={handleChange} className="sr-only" />
+  </label>;
 }
-
-export default ImageUpload;

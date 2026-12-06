@@ -1,210 +1,84 @@
-import { useEffect, useState } from "react";
-import { Row, Col, Modal, Typography, List, Tag, Form, Input, InputNumber, Select, Button } from "antd";
+import { useCallback, useEffect, useState } from "react";
+import { Row, Col, Modal, Typography, Tag, Form, InputNumber, Select, Button, Popconfirm, Empty, message } from "antd";
+import { PlusOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import TableCard from "../components/TableCard.jsx";
-import { PlusOutlined } from "@ant-design/icons";
+import { createTable, deleteTable, getTables, updateTable } from "../api/tableApi.js";
 
 const { Title, Text } = Typography;
+const statusColors = { available: "green", occupied: "red", reserved: "orange" };
 
-const TablePage = () => {
+export default function TablePage() {
+  const [tables, setTables] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [selectedTable, setSelectedTable] = useState(null);
-  const [isModalVisible, setIsModalVisible] = useState(false);
-  const [tableData, setTableData] = useState(null);
-
-  // State and Form for Create Modal
-  const [isCreateModalVisible, setIsCreateModalVisible] = useState(false);
+  const [editingTable, setEditingTable] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
   const [form] = Form.useForm();
 
-  // Get data from backend
-  async function getTables() {
+  const loadTables = useCallback(async () => {
+    setLoading(true);
     try {
-      const data = await fetch(import.meta.env.VITE_API_URL + '/tables');
-      setTableData(await data.json());
+      const result = await getTables({ limit: 100, sortBy: "table_number", sortDir: "asc" });
+      setTables(Array.isArray(result?.data) ? result.data : Array.isArray(result) ? result : []);
     } catch (error) {
-      console.error('Error fetching tables:', error);
-    }
-  }
-
-  // Use an empty dependency array [] instead of [1] to run only on mount
-  useEffect(() => {
-    getTables();
+      message.error(error.message || "Failed to load tables");
+    } finally { setLoading(false); }
   }, []);
 
-  // Create data
-  async function createTable(newCreateData) {
+  useEffect(() => { void Promise.resolve().then(loadTables); }, [loadTables]);
+
+  const openCreate = () => { setEditingTable(null); form.resetFields(); form.setFieldsValue({ status: "available", capacity: 2 }); setModalOpen(true); };
+  const openEdit = (table) => { setEditingTable(table); form.setFieldsValue(table); setModalOpen(true); };
+  const closeModal = () => { setModalOpen(false); setEditingTable(null); form.resetFields(); };
+  const save = async (values) => {
     try {
-      // Fixed missing slash in the URL
-      const response = await fetch(import.meta.env.VITE_API_URL + '/tables', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json; charset=UTF-8',
-        },
-        body: JSON.stringify(newCreateData),
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP error! Status: ${response.status}`);
-      }
-
-      const createTableData = await response.json();
-      console.log('Success (Create):', createTableData);
-      return createTableData;
-    } catch (error) {
-      console.error('Error in createTable:', error.message);
-    }
-  }
-
-  // Missing function added to handle form submission
-  const handleCreateTableSubmit = async (values) => {
-    await createTable(values);
-    handleCloseCreateModal();
-    getTables(); // Refresh the table list after creating
+      if (editingTable) await updateTable(editingTable.id, values);
+      else await createTable(values);
+      message.success(editingTable ? "Table updated" : "Table created");
+      closeModal();
+      await loadTables();
+    } catch (error) { message.error(error.message || "Unable to save table"); }
   };
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case "available":
-        return "green";
-      case "occupied":
-        return "red";
-      case "reserved":
-        return "orange";
-      default:
-        return "default";
-    }
+  const remove = async (id) => {
+    try { await deleteTable(id); message.success("Table deleted"); await loadTables(); }
+    catch (error) { message.error(error.message || "Unable to delete table"); }
   };
 
-  const handleTableClick = (table) => {
-    setSelectedTable(table);
-    setIsModalVisible(true);
-  };
-
-  const handleCloseModal = () => {
-    setIsModalVisible(false);
-    setSelectedTable(null);
-  };
-
-  // --- Handlers for Create Modal ---
-  const handleOpenCreateModal = () => {
-    setIsCreateModalVisible(true);
-  };
-
-  const handleCloseCreateModal = () => {
-    setIsCreateModalVisible(false);
-    form.resetFields(); // Clear form inputs when closed
-  };
-
-  return (
-    <div style={{ padding: "24px" }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        <Title level={2}>Tables</Title>
-        {/* Added onClick handler to open the modal */}
-        <Button 
-          type="primary" 
-          shape="round" 
-          icon={<PlusOutlined />} 
-          size={"large"} 
-          onClick={handleOpenCreateModal}
-        >
-          Create
-        </Button>
-      </div>
-      
-      <Row gutter={[16, 16]}>
-        {tableData?.data?.map((table) => (
-          <Col xs={24} sm={12} md={8} lg={6} key={table.id}>
-            <TableCard 
-              table={table} 
-              onClick={handleTableClick} 
-              getStatusColor={getStatusColor} 
-            />
-          </Col>
-        ))}
-      </Row>
-
-      {/* Info Modal */}
-      <Modal
-        title="Table Information"
-        open={isModalVisible}
-        onCancel={handleCloseModal}
-        footer={null}
-      >
-        {selectedTable && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <div>
-              <Text strong>Table Number: </Text>
-              <Text>{selectedTable.table_number}</Text>
-            </div>
-            <div>
-              <Text strong>Capacity: </Text>
-              <Text>{selectedTable.capacity} Seats</Text>
-            </div>
-            <div>
-              <Text strong>Status: </Text>
-              <Tag color={getStatusColor(selectedTable.status)}>{selectedTable.status}</Tag>
-            </div>
-            <div>
-              <Text strong>Current Order: </Text>
-              {selectedTable.currentOrder ? (
-                <List
-                  size="small"
-                  bordered
-                  dataSource={selectedTable.currentOrder}
-                  renderItem={(item) => <List.Item>{item}</List.Item>}
-                  style={{ marginTop: "8px" }}
-                />
-              ) : (
-                <Text type="secondary"> No current orders.</Text>
-              )}
-            </div>
-          </div>
-        )}
-      </Modal>
-
-      {/* Create Modal */}
-      <Modal
-        title="Create New Table"
-        open={isCreateModalVisible}
-        onOk={form.submit}
-        onCancel={handleCloseCreateModal}
-        okText="Create"
-      >
-        <Form 
-          form={form} 
-          layout="vertical" 
-          onFinish={handleCreateTableSubmit}
-          initialValues={{ status: "available" }}
-        >
-          <Form.Item 
-            name="table_number" 
-            label="Table Number" 
-            rules={[{ required: true, message: "Please enter the table number" }]}
-          >
-            <Input placeholder="e.g., 06" />
-          </Form.Item>
-          
-          <Form.Item 
-            name="capacity" 
-            label="Capacity (Seats)" 
-            rules={[{ required: true, message: "Please enter the seating capacity" }]}
-          >
-            <InputNumber min={1} style={{ width: "100%" }} placeholder="e.g., 4" />
-          </Form.Item>
-
-          <Form.Item 
-            name="status" 
-            label="Initial Status" 
-            rules={[{ required: true, message: "Please select a status" }]}
-          >
-            {/* Fixed Select Options syntax */}
-            <Select>
-              <Select.Option value="available">Available</Select.Option>
-              <Select.Option value="occupied">Occupied</Select.Option>
-              <Select.Option value="reserved">Reserved</Select.Option>
-            </Select>
-          </Form.Item>
-        </Form>
-      </Modal>
+  return <div>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+      <Title level={2}>Tables</Title>
+      <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>Add Table</Button>
     </div>
-  );
-};
+    {tables.length === 0 && !loading ? <Empty description="No tables found" /> : <Row gutter={[16, 16]}>
+      {tables.map((table) => <Col xs={24} sm={12} md={8} lg={6} key={table.id}>
+        <div style={{ position: "relative" }}>
+          <TableCard table={table} onClick={setSelectedTable} getStatusColor={(status) => statusColors[status] || "default"} />
+          <div style={{ display: "flex", justifyContent: "center", gap: 8, marginTop: 8 }}>
+            <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(table)}>Edit</Button>
+            <Popconfirm title="Delete this table?" onConfirm={() => remove(table.id)}>
+              <Button size="small" danger icon={<DeleteOutlined />}>Delete</Button>
+            </Popconfirm>
+          </div>
+        </div>
+      </Col>)}
+    </Row>}
+    {loading && <Text type="secondary">Loading tables…</Text>}
 
-export default TablePage;
+    <Modal title="Table Information" open={!!selectedTable} onCancel={() => setSelectedTable(null)} footer={null}>
+      {selectedTable && <div style={{ display: "grid", gap: 12 }}>
+        <Text><strong>Table Number:</strong> {selectedTable.table_number}</Text>
+        <Text><strong>Capacity:</strong> {selectedTable.capacity} seats</Text>
+        <Text><strong>Status:</strong> <Tag color={statusColors[selectedTable.status]}>{selectedTable.status}</Tag></Text>
+        <Text type="secondary">Orders for this table appear in the order list.</Text>
+      </div>}
+    </Modal>
+    <Modal title={editingTable ? "Edit Table" : "Create Table"} open={modalOpen} onCancel={closeModal} onOk={() => form.submit()} okText={editingTable ? "Save" : "Create"}>
+      <Form form={form} layout="vertical" onFinish={save}>
+        <Form.Item name="table_number" label="Table Number" rules={[{ required: true }]}><InputNumber min={1} precision={0} style={{ width: "100%" }} /></Form.Item>
+        <Form.Item name="capacity" label="Capacity (seats)" rules={[{ required: true }]}><InputNumber min={1} precision={0} style={{ width: "100%" }} /></Form.Item>
+        <Form.Item name="status" label="Status" rules={[{ required: true }]}><Select options={["available", "occupied", "reserved"].map((value) => ({ value, label: value }))} /></Form.Item>
+      </Form>
+    </Modal>
+  </div>;
+}

@@ -6,6 +6,7 @@ import {
   updateCategories,
   deleteCategories,
 } from "../api/categoryApi.js";
+import { getList } from "../api/client.js";
 
 export default function Categories() {
   // FIX #1: Initialize with empty array [] instead of undefined
@@ -57,7 +58,7 @@ export default function Categories() {
     try {
       const categoryData = await getCategories();
       // Support both res.data and raw array responses
-      setCategories(categoryData?.data ?? categoryData ?? []);
+      setCategories(getList(categoryData));
     } catch (err) {
       // FIX #2: Typo "catefgories" → "categories"
       console.error("Failed to load categories: ", err);
@@ -90,7 +91,7 @@ export default function Categories() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {categories.map((cat) => (
             <div
               key={cat.id}

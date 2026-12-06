@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Order;
+use App\Models\Payment;
 
 
 class OrderController extends Controller
@@ -16,8 +17,8 @@ class OrderController extends Controller
         $search = $request->input('search');
 
         //dynamic: you can edit code and change the sortBy and sortDir values but you need to determinte the shortBy as name or id ...
-        $sortBy = $request->input('sortBy'); // e.g., choose the  'name' or 'id' 
-        $sortDir = $request->input('sortDir'); // e.g., sort direction from small to big or sort direction from big to small.
+        $sortBy = $request->input('sortBy') ?: 'id'; // e.g., choose the  'name' or 'id' 
+        $sortDir = $request->input('sortDir') ?: 'desc'; // e.g., sort direction from small to big or sort direction from big to small.
 
         // //Static: you can't edit or change the code because it determine already.
         // $sortBy = $request->query('sortBy', 'id'); // Default sort by 'id'
@@ -62,7 +63,7 @@ class OrderController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
+            'user_id' => 'required|exists:user_login,id',
             'table_id' => 'required|exists:restaurant_tables,id',
             'subtotal' => 'required|numeric',
             'total_discount' => 'required|numeric',
@@ -72,6 +73,7 @@ class OrderController extends Controller
         ]);
 
         $order = Order::create($validated);
+        $this->syncPaymentRecord($order);
 
 
         return response()->json([
@@ -89,7 +91,7 @@ class OrderController extends Controller
         if (!$order) {
             return response()->json(['message' => 'Order not found'], 404);
         }
-        $order->load(['user', 'table', 'orderItems', 'payment']);
+        $order->load(['user', 'table', 'orderItems.menuItem', 'payment']);
         return response()->json($order);
     }
 
@@ -120,21 +122,54 @@ class OrderController extends Controller
         }
 
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
+            'user_id' => 'required|exists:user_login,id',
             'table_id' => 'required|exists:restaurant_tables,id',
             'subtotal' => 'required|numeric',
             'total_discount' => 'required|numeric',
             'total_amount' => 'required|numeric',
             'status' => 'required|in:Pending,Preparing,Ready,Completed,Cancelled',
             'payment_status' => 'required|in:Unpaid,Paid',
+            'payment_method' => 'nullable|in:Cash,ABA,ACLEDA,KHQR',
         ]);
 
         $order->update($validated);
+        $this->syncPaymentRecord($order, $validated['payment_method'] ?? null);
+        $order->load(['user', 'table', 'orderItems.menuItem', 'payment']);
 
         return response()->json([
             'message' => 'Order updated successfully',
             'order' => $order
         ]);
+    }
+
+    /**
+     * Keep the payments table in sync when an order is marked Paid or Unpaid.
+     */
+    private function syncPaymentRecord(Order $order, ?string $paymentMethod = null): void
+    {
+        $existing = Payment::where('order_id', $order->id)->first();
+
+        if ($order->payment_status === 'Paid') {
+            $method = $paymentMethod ?? $existing?->payment_method ?? 'Cash';
+            Payment::updateOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'amount' => $order->total_amount,
+                    'payment_method' => $method,
+                    'payment_status' => 'Completed',
+                    'transaction_id' => $existing?->transaction_id ?: Payment::generateTransactionId($method),
+                    'paid_at' => $existing?->paid_at ?? now(),
+                ]
+            );
+            return;
+        }
+
+        if ($existing) {
+            $existing->update([
+                'payment_status' => 'Pending',
+                'paid_at' => null,
+            ]);
+        }
     }
 
     /**

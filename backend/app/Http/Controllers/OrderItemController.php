@@ -15,8 +15,8 @@ class OrderItemController extends Controller
         $search = $request->input('search');
 
         //dynamic
-        $sortBy = $request->input('sortBy');
-        $sortDir = $request->input('sortDir');
+        $sortBy = $request->input('sortBy') ?: 'id';
+        $sortDir = $request->input('sortDir') ?: 'desc';
 
         // // static
         // $sortBy = $request->query('sortBy', 'id');
@@ -53,7 +53,7 @@ class OrderItemController extends Controller
         $validated = $request->validate([
             'order_id'=>'required|exists:orders,id',
             'menu_item_id'=>'required|exists:menu_items,id',
-            'quantity'=>'required|interger|min:1',
+            'quantity'=>'required|integer|min:1',
             'price'=>'required|numeric|min:0',
             'discount'=>'nullable|numeric|min:0',
             'subtotal'=>'required|numeric|min:0'
@@ -96,7 +96,7 @@ class OrderItemController extends Controller
         $validated = $request->validate([
             'order_id'=>'required|exists:orders,id',
             'menu_item_id'=>'required|exists:menu_items,id',
-            'quantity'=>'required|interger|min:1',
+            'quantity'=>'required|integer|min:1',
             'price'=>'required|numeric|min:0',
             'discount'=>'nullable|numeric|min:0',
             'subtotal'=>'required|numeric|min:0'

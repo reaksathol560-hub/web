@@ -1,23 +1,26 @@
-import React from 'react';
-import { Button, Checkbox, Form, Input, message } from 'antd';
-import { useNavigate } from 'react-router'; // Best practice to import from react-router-dom
+import { useState } from 'react';
+import { Button, Form, Input, message } from 'antd';
+import { useNavigate } from 'react-router';
+import { apiRequest, jsonOptions } from '../api/client.js';
 
 const LoginPage = () => {
   // 1. Move hook inside the component
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
 
   // 2. Move handler inside so it can access the 'navigate' function
-  const handleLogin = (values) => {
-    // 3. Ensure destructuring matches the exact 'name' props from your Form.Items
-    const { username, password } = values;
-
-    // 4. Use strict equality (===)
-    if (username === "admin" && password === "admin123") {
-      message.success("Login successful!");
+  const handleLogin = async ({ email, password }) => {
+    setLoading(true);
+    try {
+      const result = await apiRequest('/login', jsonOptions('POST', { email, password }));
+      const data = result.data || result;
+      if (data.token) localStorage.setItem('auth_token', data.token);
+      if (data.user) localStorage.setItem('auth_user', JSON.stringify(data.user));
+      message.success('Login successful');
       navigate('/dashboard');
-    } else {
-      message.error("Incorrect username or password!");
-    }
+    } catch (error) {
+      message.error(error.message || 'Unable to log in');
+    } finally { setLoading(false); }
   };
 
   return (
@@ -30,14 +33,13 @@ const LoginPage = () => {
         labelCol={{ span: 8 }}
         wrapperCol={{ span: 16 }}
         style={{ maxWidth: 600, margin: "30px" }}
-        initialValues={{ remember: true }}
         onFinish={handleLogin} // 5. Changed to onFinish
         autoComplete="off"
       >
         <Form.Item
-          label="Username"
-          name="username"
-          rules={[{ required: true, message: 'Please input your username!' }]}
+          label="Email"
+          name="email"
+          rules={[{ required: true, type: 'email', message: 'Please enter a valid email!' }]}
         >
           <Input />
         </Form.Item>
@@ -50,12 +52,8 @@ const LoginPage = () => {
           <Input.Password />
         </Form.Item>
 
-        <Form.Item name="remember" valuePropName="checked" label={null}>
-          <Checkbox>Remember me</Checkbox>
-        </Form.Item>
-
         <Form.Item label={null}>
-          <Button type="primary" htmlType="submit">
+          <Button type="primary" htmlType="submit" loading={loading}>
             Submit
           </Button>
         </Form.Item>

@@ -22,7 +22,7 @@ class TableController extends Controller
 
     
         $table = RestaurantTable::When($search, function($query , $search){
-            $query->where('table_number','like',"% {$search}%");
+            $query->where('table_number','like',"%{$search}%");
         } )
 
         ->orderBy($sortBy, $sortDir)

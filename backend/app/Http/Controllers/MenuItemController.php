@@ -17,8 +17,8 @@ class MenuItemController extends Controller
         $search = $request->input('search');
 
         //==== dynamic ====
-        $sortBy = $request->input('sortBy');
-        $sortDir = $request->input('sortDir');
+        $sortBy = $request->input('sortBy') ?: 'id';
+        $sortDir = $request->input('sortDir') ?: 'desc';
 
 
         // ==== static =====
@@ -59,14 +59,7 @@ class MenuItemController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'category_id' => 'required|exists:categories,id', // Note: ensure table name is plural if using standard migrations
-            'name' => 'required|string|max:255',
-            'description' => 'nullable|string|max:500',
-            'price' => 'required|numeric',
-            'image' => 'nullable',
-            'status' => 'required|in:available,unavailable',
-        ]);
+        $validated = $this->validateMenuItem($request);
 
         // Fixed: Use ::create instead of calling the class directly
         $menuItem = MenuItem::create($validated);
@@ -99,16 +92,9 @@ class MenuItemController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        try {
-            $validated = $request->validate([
-                'category_id' => 'required|exists:categories,id',
-                'name' => 'required|string|max:255',
-                'description' => 'nullable|string|max:500',
-                'price' => 'required|numeric',
-                'image' => 'nullable',
-                'status' => 'required|in:available,unavailable',
-            ]);
+        $validated = $this->validateMenuItem($request);
 
+        try {
             // Fixed: Find the item first, then update it
             $menuItem = MenuItem::findOrFail($id);
             $menuItem->update($validated);
@@ -124,6 +110,18 @@ class MenuItemController extends Controller
                 'message' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    private function validateMenuItem(Request $request): array
+    {
+        return $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'name' => 'required|string|max:255',
+            'description' => 'nullable|string|max:500',
+            'price' => 'required|numeric|min:0',
+            'image' => 'nullable|string|max:2048',
+            'status' => 'required|in:available,unavailable',
+        ]);
     }
 
     /**

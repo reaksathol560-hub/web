@@ -16,10 +16,10 @@ class PaymentController extends Controller
         
 
         //dynamic
-        $sortBy = $request->input('sortBy');
-        $sortDir = $request->input('sortDir');
+        $sortBy = $request->input('sortBy') ?: 'id';
+        $sortDir = $request->input('sortDir') ?: 'desc';
 
-        $limit = $request->query('limite', 10);
+        $limit = $request->query('limit', 10);
 
         $payments = Payment::with('order')
             ->when($search, function($query, $search){
@@ -50,16 +50,24 @@ class PaymentController extends Controller
         $validated = $request->validate([
             'order_id' => 'required|exists:orders,id',
             'amount' => 'required|numeric|min:0',
-            'payment_method' => 'required|in:Cash,Credit Card,Mobile Payment',
+            'payment_method' => 'required|in:Cash,ABA,ACLEDA,KHQR',
             'payment_status' => 'required|in:Pending,Completed,Failed',
             'transaction_id' => 'nullable|string|max:255',
             'paid_at' => 'nullable|date',
         ]);
+        if (empty($validated['transaction_id'])) {
+            $validated['transaction_id'] = Payment::generateTransactionId($validated['payment_method']);
+        }
+        if ($validated['payment_status'] === 'Completed' && empty($validated['paid_at'])) {
+            $validated['paid_at'] = now();
+        }
         $payment = Payment::create($validated);
+        $this->syncOrderPaymentStatus($payment);
+        $payment->load('order');
         return response()->json([
             'message' => 'Payment created successfully',
             'payment' => $payment
-        ]);
+        ], 201);
     }
 
     /**
@@ -96,7 +104,7 @@ class PaymentController extends Controller
         $validated = $request->validate([
             'order_id' => 'required|exists:orders,id',
             'amount' => 'required|numeric|min:0',
-            'payment_method' => 'required|in:Cash,Credit Card,Mobile Payment',
+            'payment_method' => 'required|in:Cash,ABA,ACLEDA,KHQR',
             'payment_status' => 'required|in:Pending,Completed,Failed',
             'transaction_id' => 'nullable|string|max:255',
             'paid_at' => 'nullable|date',
@@ -107,11 +115,31 @@ class PaymentController extends Controller
                 'message' => 'Payment not found'
             ], 404);
         }
+        if ($validated['payment_status'] === 'Completed' && empty($validated['paid_at']) && !$payment->paid_at) {
+            $validated['paid_at'] = now();
+        }
         $payment->update($validated);
+        $this->syncOrderPaymentStatus($payment);
+        $payment->load('order');
         return response()->json([
             'message' => 'Payment updated successfully',
             'payment' => $payment
         ]);
+    }
+
+    /**
+     * Keep the parent order's payment_status aligned with this payment.
+     */
+    private function syncOrderPaymentStatus(Payment $payment): void
+    {
+        $orderStatusMap = [
+            'Completed' => 'Paid',
+            'Pending' => 'Pending',
+            'Failed' => 'Unpaid',
+        ];
+        if (isset($orderStatusMap[$payment->payment_status]) && $payment->order) {
+            $payment->order->update(['payment_status' => $orderStatusMap[$payment->payment_status]]);
+        }
     }
 
     /**
