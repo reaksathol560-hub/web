@@ -3,10 +3,10 @@ import { Link } from "react-router";
 import dayjs from "dayjs";
 import {
   Alert,
-  Button,
   Card,
   Col,
   DatePicker,
+  Input,
   Row,
   Select,
   Space,
@@ -16,7 +16,7 @@ import {
   Typography,
   message,
 } from "antd";
-import { CalendarOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { SearchOutlined } from "@ant-design/icons";
 import { getPayments } from "../api/paymentApi.js";
 import { getOrders } from "../api/orderApi.js";
 import { getList } from "../api/client.js";
@@ -54,9 +54,9 @@ function matchesDateRange(dateValue, range) {
 export default function ReportPage() {
   const [orders, setOrders] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [pendingRange, setPendingRange] = useState(null);
-  const [appliedRange, setAppliedRange] = useState(null);
+  const [dateRange, setDateRange] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -77,23 +77,7 @@ export default function ReportPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const hasDateFilter = Boolean(appliedRange && (appliedRange[0] || appliedRange[1]));
-
-  const handleDateSearch = () => {
-    setAppliedRange(pendingRange);
-  };
-
-  const handleTodayFilter = () => {
-    const todayRange = [dayjs().startOf("day"), dayjs().endOf("day")];
-    setPendingRange(todayRange);
-    setAppliedRange(todayRange);
-  };
-
-  const handleResetDate = () => {
-    setPendingRange(null);
-    setAppliedRange(null);
-  };
-
+  const hasDateFilter = Boolean(dateRange && (dateRange[0] || dateRange[1]));
   const todayKey = dayjs().format("YYYY-MM-DD");
 
   const filteredPayments = useMemo(() => {
@@ -101,11 +85,11 @@ export default function ReportPage() {
       if (payment.payment_status !== "Completed") return false;
       const dateSource = payment.paid_at || payment.created_at;
       if (hasDateFilter) {
-        return matchesDateRange(dateSource, appliedRange);
+        return matchesDateRange(dateSource, dateRange);
       }
       return toLocalDateKey(dateSource) === todayKey;
     });
-  }, [payments, hasDateFilter, appliedRange, todayKey]);
+  }, [payments, hasDateFilter, dateRange, todayKey]);
 
   const selectedPeriodPaymentsTotal = filteredPayments.reduce(
     (total, payment) => total + Number(payment.amount || 0),
@@ -135,13 +119,34 @@ export default function ReportPage() {
 
   const dateFilteredOrders = useMemo(() => {
     if (!hasDateFilter) return orders;
-    return orders.filter((order) => matchesDateRange(order.created_at, appliedRange));
-  }, [orders, hasDateFilter, appliedRange]);
+    return orders.filter((order) => matchesDateRange(order.created_at, dateRange));
+  }, [orders, hasDateFilter, dateRange]);
 
   const filteredOrders = useMemo(() => {
-    if (statusFilter === "all") return dateFilteredOrders;
-    return dateFilteredOrders.filter((order) => order.status === statusFilter);
-  }, [dateFilteredOrders, statusFilter]);
+    const query = search.trim().toLowerCase();
+    return dateFilteredOrders.filter((order) => {
+      const matchesStatus = statusFilter === "all" || order.status === statusFilter;
+      if (!matchesStatus) return false;
+      if (!query) return true;
+
+      const orderId = String(order.id || "");
+      const dateKey = toLocalDateKey(order.created_at);
+      const localeDate = order.created_at
+        ? new Date(order.created_at).toLocaleDateString().toLowerCase()
+        : "";
+      const status = String(order.status || "").toLowerCase();
+      const paymentStatus = String(order.payment_status || "").toLowerCase();
+
+      return (
+        orderId.includes(query.replace(/^#/, "")) ||
+        `#${orderId}`.includes(query) ||
+        dateKey.includes(query) ||
+        localeDate.includes(query) ||
+        status.includes(query) ||
+        paymentStatus.includes(query)
+      );
+    });
+  }, [dateFilteredOrders, statusFilter, search]);
 
   const dateOrdersCount = useMemo(() => {
     if (hasDateFilter) return dateFilteredOrders.length;
@@ -150,11 +155,11 @@ export default function ReportPage() {
 
   const selectedLabel = useMemo(() => {
     if (!hasDateFilter) return "";
-    const start = appliedRange[0]?.format("YYYY-MM-DD");
-    const end = appliedRange[1]?.format("YYYY-MM-DD");
+    const start = dateRange[0]?.format("YYYY-MM-DD");
+    const end = dateRange[1]?.format("YYYY-MM-DD");
     if (start && end && start !== end) return `${start} to ${end}`;
     return start || end || "";
-  }, [hasDateFilter, appliedRange]);
+  }, [hasDateFilter, dateRange]);
 
   const columns = [
     {
@@ -206,17 +211,20 @@ export default function ReportPage() {
           )}
         </div>
         <Space wrap>
+          <Input
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="Search order #, date, status"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ width: 220 }}
+          />
           <RangePicker
             allowClear
             allowEmpty={[true, true]}
             format="YYYY-MM-DD"
-            value={pendingRange}
-            onChange={(dates) => {
-              setPendingRange(dates);
-              if (!dates) {
-                setAppliedRange(null);
-              }
-            }}
+            value={dateRange}
+            onChange={(dates) => setDateRange(dates)}
             presets={[
               { label: "Today", value: [dayjs().startOf("day"), dayjs().endOf("day")] },
               {
@@ -227,17 +235,6 @@ export default function ReportPage() {
               { label: "This Month", value: [dayjs().startOf("month"), dayjs().endOf("day")] },
             ]}
           />
-          <Button type="primary" icon={<SearchOutlined />} onClick={handleDateSearch}>
-            Search
-          </Button>
-          <Button icon={<CalendarOutlined />} onClick={handleTodayFilter}>
-            Today
-          </Button>
-          {hasDateFilter && (
-            <Button icon={<ReloadOutlined />} onClick={handleResetDate}>
-              All Dates
-            </Button>
-          )}
           <Select
             value={statusFilter}
             onChange={setStatusFilter}
