@@ -12,6 +12,7 @@ import OrderLayout from "./pages/OrderLayout.jsx";
 import TablePage from "./pages/TablePage.jsx";
 import PaymentPage from "./pages/PaymentPage.jsx";
 import ReportPage from "./pages/ReportPage.jsx";
+import UserProfilePage from "./pages/UserProfilePage.jsx";
 
 import "./index.css";
 
@@ -29,6 +30,7 @@ function App() {
         <Route path="/table" element={<TablePage />} />
         <Route path="/payment" element={<PaymentPage />} />
         <Route path="/report" element={<ReportPage />} />
+        <Route path="/profile" element={<UserProfilePage />} />
 
 
         {/* Order Routes */}

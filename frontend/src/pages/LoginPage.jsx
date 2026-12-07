@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Form, Input, message } from 'antd';
 import { useNavigate } from 'react-router';
 import { apiRequest, jsonOptions } from '../api/client.js';
+import BrandLogo from '../components/BrandLogo.jsx';
 
 const LoginPage = () => {
   // 1. Move hook inside the component
@@ -24,10 +25,13 @@ const LoginPage = () => {
   };
 
   return (
-    <div style={{ maxWidth: "300px", margin: "100px auto", border: "1px solid gray", borderRadius: "10px" }}>
-      <h1 style={{ display: "flex", alignItems: "center", justifyContent: "center", margin: "20px", fontSize: "30px", fontFamily: "-moz-initial" }}>
-        Login
-      </h1>
+    <div style={{ maxWidth: "340px", margin: "80px auto", border: "1px solid #e5e7eb", borderRadius: "12px", background: "#ffffff", boxShadow: "0 4px 16px rgba(0,0,0,0.06)", paddingTop: "28px" }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
+        <BrandLogo size={64} layout="vertical" />
+        <h1 style={{ margin: 0, fontSize: "14px", fontWeight: 500, color: "#6b7280" }}>
+          Sign in to continue
+        </h1>
+      </div>
       <Form
         name="basic"
         labelCol={{ span: 8 }}

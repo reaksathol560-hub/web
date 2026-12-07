@@ -20,9 +20,12 @@ class user_loginController extends Controller
         $limit = $request->query('limit',10);
 
 
-        $user_login = User::when($search, function($query ,$search){
-            $query->where('name', 'like',"%{$search}%");
-            })
+        $user_login = User::when($search, function ($query, $search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        })
             
             //sort data
             ->orderBy($sortBy, $sortDir)
@@ -65,7 +68,7 @@ class user_loginController extends Controller
      */
     public function show(string $id)
     {
-        //
+        return User::findOrFail($id);
     }
 
     /**
@@ -84,9 +87,13 @@ class user_loginController extends Controller
         $validate = $request->validate([
             'name' => 'sometimes|required|string|max:255',
             'email' => 'sometimes|required|email|max:255|unique:user_login,email,' . $id,
-            'password' => 'sometimes|required|string|min:6',
+            'password' => 'sometimes|nullable|string|min:6',
             'role' => 'sometimes|required|in:admin,staff',
         ]);
+
+        if (empty($validate['password'])) {
+            unset($validate['password']);
+        }
 
         $user_login = User::findOrFail($id);
         $user_login->update($validate);
@@ -98,6 +105,11 @@ class user_loginController extends Controller
      */
     public function destroy(string $id)
     {
-        $user_login = User::findOrFail($id)->delete();
+        User::findOrFail($id)->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'User deleted',
+        ]);
     }
 }

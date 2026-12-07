@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from "react-router";
 import { Menu } from "antd";
+import BrandLogo from "./BrandLogo.jsx";
 import {
   HomeOutlined,
   PlusCircleOutlined,
@@ -11,6 +12,7 @@ import {
   BarChartOutlined,
   LogoutOutlined,
   EyeOutlined,
+  UserOutlined,
 } from "@ant-design/icons";
 
 function Navigation({ isCollapsed }) {
@@ -45,6 +47,7 @@ function Navigation({ isCollapsed }) {
     { key: "/category", icon: <AppstoreOutlined />, label: "Categories" },
     { key: "/payment", icon: <CreditCardOutlined />, label: "Payments" },
     { key: "/report", icon: <BarChartOutlined />, label: "Reports" },
+    { key: "/profile", icon: <UserOutlined />, label: "User Profile" },
     { key: "logout", icon: <LogoutOutlined />, label: "Log Out", danger: true },
   ];
 
@@ -68,11 +71,18 @@ function Navigation({ isCollapsed }) {
     <div className="nav-container">
       <div
         className="brand"
-        onClick={() => navigate("/")}
-        style={{ cursor: "pointer" }}
+        onClick={() => navigate("/dashboard")}
+        style={{
+          cursor: "pointer",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: isCollapsed ? "center" : "flex-start",
+          padding: isCollapsed ? "14px 8px" : "14px 16px",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
+          marginBottom: 8,
+        }}
       >
-        <span className="brand-mark">S</span>
-        {!isCollapsed && <span className="nav-label">Stock Starter</span>}
+        <BrandLogo size={36} showName={!isCollapsed} layout="sidebar" dark />
       </div>
       <Menu
         theme="dark"
