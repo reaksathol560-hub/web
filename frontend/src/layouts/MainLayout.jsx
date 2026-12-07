@@ -35,18 +35,21 @@ function MainLayout() {
   const breadcrumbMap = {
     "/": ["Dashboard"],
     "/dashboard": ["Dashboard"],
-    "/order": ["Orders"],
-    "/order/create-order": ["Orders", "Create Order"],
+    "/orders-group": ["Orders"],
+    "/orders-group/order": ["Orders", "All Orders"],
+    "/orders-group/order/create": ["Orders", "Create Order"],
     "/table": ["Tables"],
     "/menu": ["Menu"],
     "/category": ["Categories"],
     "/payment": ["Payments"],
     "/report": ["Reports"],
     "/profile": ["User Profile"],
-    "/log-out": ["Log Out"],
   };
 
-  const currentBreadcrumbs = breadcrumbMap[location.pathname] || ["Overview"];
+  const orderDetailMatch = location.pathname.match(/^\/orders-group\/order\/([^/]+)$/);
+  const currentBreadcrumbs =
+    breadcrumbMap[location.pathname] ||
+    (orderDetailMatch ? ["Orders", `Order #${orderDetailMatch[1]}`] : ["Overview"]);
 
   const breadcrumbItems = [
     { title: <Link to="/dashboard">{RESTAURANT_NAME}</Link> },

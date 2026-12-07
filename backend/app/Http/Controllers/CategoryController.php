@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
+use App\Models\MenuItem;
+use Exception;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
-use App\Models\Category;
-use Exception;
+use Illuminate\Validation\ValidationException;
 
 class CategoryController extends Controller
 {
@@ -14,9 +16,10 @@ class CategoryController extends Controller
      */
     public function index()
     {
-        $category = Category::all();
-        return $category;    
-        
+        return Category::withCount('menuItems')
+            ->with('menuItems')
+            ->orderBy('id', 'asc')
+            ->get();
     }
 
     /**
@@ -24,21 +27,34 @@ class CategoryController extends Controller
      */
     public function store(Request $request)
     {
-        try{
-            $validate = $request->validate([
+        $validate = $request->validate([
             'name' => 'required|string|max:255|unique:categories,name',
+            'menu_item_ids' => 'sometimes|array',
+            'menu_item_ids.*' => 'integer|exists:menu_items,id',
         ]);
 
-        $category = Category::create($validate);
-        return response()->json($category, 201);
-        }
-        catch (Exception $e){
+        try {
+            $category = Category::create([
+                'name' => $validate['name'],
+            ]);
+
+            if (!empty($validate['menu_item_ids'])) {
+                MenuItem::whereIn('id', $validate['menu_item_ids'])
+                    ->update(['category_id' => $category->id]);
+            }
+
+            return response()->json(
+                $category->load('menuItems')->loadCount('menuItems'),
+                201
+            );
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Exception $e) {
             return response()->json([
                 'error' => 'Failed to create category',
                 'message' => $e->getMessage(),
             ], 500);
         }
-        
     }
 
     /**
@@ -46,18 +62,16 @@ class CategoryController extends Controller
      */
     public function show(string $id)
     {
-       try{
-         // Ensure your relationship name matches your model (e.g., menuItems or Menu_items)
-        $category = Category::with('menuItems')->findOrFail($id);
-        return $category;
-       }
-       //ModelNotFoundException is more specfic than expection 
-       // if we insert Exception, it will return 500 not 404
-       catch (ModelNotFoundException $e){
-        return response()->json([
-            'error' => 'Category not found',
-        ],404);
-       }
+        try {
+            $category = Category::withCount('menuItems')
+                ->with('menuItems')
+                ->findOrFail($id);
+            return $category;
+        } catch (ModelNotFoundException $e) {
+            return response()->json([
+                'error' => 'Category not found',
+            ], 404);
+        }
     }
 
     /**
@@ -65,26 +79,33 @@ class CategoryController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        try {
-            // Validate incoming request data first
-            $validate = $request->validate([
-                             // categories=table, name=column, $id - mean that to ignore this ID if the name/column is already existed or have the same name
-                'name' => 'required|string|max:255|unique:categories,name,'. $id,
+        $validate = $request->validate([
+            'name' => 'required|string|max:255|unique:categories,name,' . $id,
+            'menu_item_ids' => 'sometimes|array',
+            'menu_item_ids.*' => 'integer|exists:menu_items,id',
+        ]);
 
+        try {
+            $category = Category::findOrFail($id);
+            $category->update([
+                'name' => $validate['name'],
             ]);
 
-            // Find the category or throw a 404, then update
-            $category = Category::findOrFail($id);
-            $category->update($validate);
-            
-            return response()->json($category);
-        }
-        catch (ModelNotFoundException $e) {
+            if (!empty($validate['menu_item_ids'])) {
+                MenuItem::whereIn('id', $validate['menu_item_ids'])
+                    ->update(['category_id' => $category->id]);
+            }
+
+            return response()->json(
+                $category->load('menuItems')->loadCount('menuItems')
+            );
+        } catch (ModelNotFoundException $e) {
             return response()->json([
                 'error' => 'Category not found',
             ], 404);
-        } 
-        catch (Exception $e){
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Exception $e) {
             return response()->json([
                 'error' => 'Failed to update Category',
                 'message' => $e->getMessage(),

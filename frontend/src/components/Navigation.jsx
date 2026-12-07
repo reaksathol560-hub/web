@@ -11,7 +11,6 @@ import {
   CreditCardOutlined,
   BarChartOutlined,
   LogoutOutlined,
-  EyeOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 
@@ -35,11 +34,6 @@ function Navigation({ isCollapsed }) {
           icon: <PlusOutlined />,
           label: "Create Order",
         },
-        {
-          key: "/orders-group/order/:id",
-          icon: <EyeOutlined />,
-          label: "Order detail ",
-        },
       ],
     },
     { key: "/table", icon: <TableOutlined />, label: "Tables" },
@@ -51,7 +45,11 @@ function Navigation({ isCollapsed }) {
     { key: "logout", icon: <LogoutOutlined />, label: "Log Out", danger: true },
   ];
 
-  const activeKey = location.pathname;
+  const activeKey =
+    location.pathname.startsWith("/orders-group/order/") &&
+    location.pathname !== "/orders-group/order/create"
+      ? "/orders-group/order"
+      : location.pathname;
 
   const handleMenuClick = ({ key }) => {
     if (key === "logout") {
