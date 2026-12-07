@@ -22,8 +22,17 @@ class PaymentController extends Controller
         $limit = $request->query('limit', 10);
 
         $payments = Payment::with('order')
-            ->when($search, function($query, $search){
-                return $query->where('transaction_id', 'LIKE', "%{$search}%");
+            ->when($search, function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('transaction_id', 'LIKE', "%{$search}%")
+                        ->orWhere('payment_method', 'LIKE', "%{$search}%")
+                        ->orWhere('payment_status', 'LIKE', "%{$search}%");
+
+                    if (is_numeric(ltrim($search, '#'))) {
+                        $num = (int) ltrim($search, '#');
+                        $q->orWhere('order_id', $num)->orWhere('id', $num);
+                    }
+                });
             })
             ->orderBy($sortBy, $sortDir)
             // ->get();

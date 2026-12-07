@@ -1,11 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { Alert, Card, Col, Row, Select, Space, Statistic, Table, Tag, Typography, message } from "antd";
+import dayjs from "dayjs";
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Row,
+  Select,
+  Space,
+  Statistic,
+  Table,
+  Tag,
+  Typography,
+  message,
+} from "antd";
+import { CalendarOutlined, ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { getPayments } from "../api/paymentApi.js";
 import { getOrders } from "../api/orderApi.js";
 import { getList } from "../api/client.js";
 
 const { Title, Text } = Typography;
+const { RangePicker } = DatePicker;
+
 const ORDER_STATUS_COLORS = {
   Pending: "orange",
   Preparing: "blue",
@@ -14,10 +32,31 @@ const ORDER_STATUS_COLORS = {
   Cancelled: "red",
 };
 
+function toLocalDateKey(value) {
+  if (!value) return "";
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed.format("YYYY-MM-DD") : "";
+}
+
+function matchesDateRange(dateValue, range) {
+  if (!range || (!range[0] && !range[1])) return true;
+  const key = toLocalDateKey(dateValue);
+  if (!key) return false;
+
+  const start = range[0] ? range[0].format("YYYY-MM-DD") : "";
+  const end = range[1] ? range[1].format("YYYY-MM-DD") : start;
+
+  if (start && key < start) return false;
+  if (end && key > end) return false;
+  return true;
+}
+
 export default function ReportPage() {
   const [orders, setOrders] = useState([]);
   const [payments, setPayments] = useState([]);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [pendingRange, setPendingRange] = useState(null);
+  const [appliedRange, setAppliedRange] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -38,19 +77,41 @@ export default function ReportPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const today = new Date().toDateString();
-  const todaysPayments = useMemo(
-    () =>
-      payments.filter(
-        (payment) =>
-          payment.paid_at &&
-          new Date(payment.paid_at).toDateString() === today &&
-          payment.payment_status === "Completed"
-      ),
-    [payments, today]
+  const hasDateFilter = Boolean(appliedRange && (appliedRange[0] || appliedRange[1]));
+
+  const handleDateSearch = () => {
+    setAppliedRange(pendingRange);
+  };
+
+  const handleTodayFilter = () => {
+    const todayRange = [dayjs().startOf("day"), dayjs().endOf("day")];
+    setPendingRange(todayRange);
+    setAppliedRange(todayRange);
+  };
+
+  const handleResetDate = () => {
+    setPendingRange(null);
+    setAppliedRange(null);
+  };
+
+  const todayKey = dayjs().format("YYYY-MM-DD");
+
+  const filteredPayments = useMemo(() => {
+    return payments.filter((payment) => {
+      if (payment.payment_status !== "Completed") return false;
+      const dateSource = payment.paid_at || payment.created_at;
+      if (hasDateFilter) {
+        return matchesDateRange(dateSource, appliedRange);
+      }
+      return toLocalDateKey(dateSource) === todayKey;
+    });
+  }, [payments, hasDateFilter, appliedRange, todayKey]);
+
+  const selectedPeriodPaymentsTotal = filteredPayments.reduce(
+    (total, payment) => total + Number(payment.amount || 0),
+    0
   );
 
-  const paidAmount = todaysPayments.reduce((total, payment) => total + Number(payment.amount || 0), 0);
   const totalCompletedRevenue = useMemo(
     () =>
       payments
@@ -61,19 +122,39 @@ export default function ReportPage() {
 
   const methodTotals = useMemo(() => {
     const map = {};
-    payments
-      .filter((payment) => payment.payment_status === "Completed")
-      .forEach((payment) => {
-        const method = payment.payment_method || "Other";
-        map[method] = (map[method] || 0) + Number(payment.amount || 0);
-      });
+    const sourcePayments = hasDateFilter
+      ? filteredPayments
+      : payments.filter((payment) => payment.payment_status === "Completed");
+
+    sourcePayments.forEach((payment) => {
+      const method = payment.payment_method || "Other";
+      map[method] = (map[method] || 0) + Number(payment.amount || 0);
+    });
     return Object.entries(map);
-  }, [payments]);
+  }, [payments, filteredPayments, hasDateFilter]);
+
+  const dateFilteredOrders = useMemo(() => {
+    if (!hasDateFilter) return orders;
+    return orders.filter((order) => matchesDateRange(order.created_at, appliedRange));
+  }, [orders, hasDateFilter, appliedRange]);
 
   const filteredOrders = useMemo(() => {
-    if (statusFilter === "all") return orders;
-    return orders.filter((order) => order.status === statusFilter);
-  }, [orders, statusFilter]);
+    if (statusFilter === "all") return dateFilteredOrders;
+    return dateFilteredOrders.filter((order) => order.status === statusFilter);
+  }, [dateFilteredOrders, statusFilter]);
+
+  const dateOrdersCount = useMemo(() => {
+    if (hasDateFilter) return dateFilteredOrders.length;
+    return orders.filter((order) => toLocalDateKey(order.created_at) === todayKey).length;
+  }, [orders, dateFilteredOrders, hasDateFilter, todayKey]);
+
+  const selectedLabel = useMemo(() => {
+    if (!hasDateFilter) return "";
+    const start = appliedRange[0]?.format("YYYY-MM-DD");
+    const end = appliedRange[1]?.format("YYYY-MM-DD");
+    if (start && end && start !== end) return `${start} to ${end}`;
+    return start || end || "";
+  }, [hasDateFilter, appliedRange]);
 
   const columns = [
     {
@@ -116,21 +197,60 @@ export default function ReportPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between items-center gap-3">
-        <Title level={2} style={{ margin: 0 }}>
-          Reports
-        </Title>
-        <Select
-          value={statusFilter}
-          onChange={setStatusFilter}
-          style={{ width: 170 }}
-          options={[
-            { value: "all", label: "All Order Statuses" },
-            ...Object.keys(ORDER_STATUS_COLORS).map((status) => ({
-              value: status,
-              label: status,
-            })),
-          ]}
-        />
+        <div>
+          <Title level={2} style={{ margin: 0 }}>
+            Reports
+          </Title>
+          {selectedLabel && (
+            <Text type="secondary">Showing report results for {selectedLabel}</Text>
+          )}
+        </div>
+        <Space wrap>
+          <RangePicker
+            allowClear
+            allowEmpty={[true, true]}
+            format="YYYY-MM-DD"
+            value={pendingRange}
+            onChange={(dates) => {
+              setPendingRange(dates);
+              if (!dates) {
+                setAppliedRange(null);
+              }
+            }}
+            presets={[
+              { label: "Today", value: [dayjs().startOf("day"), dayjs().endOf("day")] },
+              {
+                label: "Yesterday",
+                value: [dayjs().subtract(1, "day").startOf("day"), dayjs().subtract(1, "day").endOf("day")],
+              },
+              { label: "Last 7 Days", value: [dayjs().subtract(6, "day").startOf("day"), dayjs().endOf("day")] },
+              { label: "This Month", value: [dayjs().startOf("month"), dayjs().endOf("day")] },
+            ]}
+          />
+          <Button type="primary" icon={<SearchOutlined />} onClick={handleDateSearch}>
+            Search
+          </Button>
+          <Button icon={<CalendarOutlined />} onClick={handleTodayFilter}>
+            Today
+          </Button>
+          {hasDateFilter && (
+            <Button icon={<ReloadOutlined />} onClick={handleResetDate}>
+              All Dates
+            </Button>
+          )}
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            style={{ width: 170 }}
+            options={[
+              { value: "all", label: "All Order Statuses" },
+              ...Object.keys(ORDER_STATUS_COLORS).map((status) => ({
+                value: status,
+                label: status,
+              })),
+            ]}
+          />
+        </Space>
       </div>
 
       {error && <Alert type="error" message={error} showIcon />}
@@ -139,8 +259,10 @@ export default function ReportPage() {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Today's Completed Payments"
-              value={paidAmount}
+              title={
+                hasDateFilter ? "Completed Payments (Selected)" : "Today's Completed Payments"
+              }
+              value={selectedPeriodPaymentsTotal}
               precision={2}
               prefix="$"
               loading={loading}
@@ -161,12 +283,8 @@ export default function ReportPage() {
         <Col xs={24} sm={12} lg={6}>
           <Card>
             <Statistic
-              title="Orders Today"
-              value={
-                orders.filter(
-                  (order) => order.created_at && new Date(order.created_at).toDateString() === today
-                ).length
-              }
+              title={hasDateFilter ? "Orders in Selected Date" : "Orders Today"}
+              value={dateOrdersCount}
               loading={loading}
             />
           </Card>
@@ -179,7 +297,14 @@ export default function ReportPage() {
       </Row>
 
       {methodTotals.length > 0 && (
-        <Card size="small" title="Completed Payments by Method">
+        <Card
+          size="small"
+          title={
+            hasDateFilter
+              ? `Completed Payments by Method (${selectedLabel})`
+              : "Completed Payments by Method"
+          }
+        >
           <Space wrap size="middle">
             {methodTotals.map(([method, total]) => (
               <Tag key={method} color="orange" style={{ padding: "4px 10px", fontSize: 13 }}>

@@ -30,7 +30,20 @@ class OrderController extends Controller
         // Combine search and relationship loading into a single query chain
         $orders = Order::with(['user', 'table', 'orderItems', 'payment'])
             ->when($search, function ($query, $search) {
-                return $query->where('name', 'LIKE', "%{$search}%");
+                $query->where(function ($q) use ($search) {
+                    $q->where('status', 'LIKE', "%{$search}%")
+                        ->orWhere('payment_status', 'LIKE', "%{$search}%")
+                        ->orWhereHas('user', function ($uq) use ($search) {
+                            $uq->where('name', 'LIKE', "%{$search}%");
+                        })
+                        ->orWhereHas('table', function ($tq) use ($search) {
+                            $tq->whereRaw('CAST(table_number AS TEXT) LIKE ?', ["%{$search}%"]);
+                        });
+
+                    if (is_numeric(ltrim($search, '#'))) {
+                        $q->orWhere('id', (int) ltrim($search, '#'));
+                    }
+                });
             })
 
             //add sort by and sort directiion

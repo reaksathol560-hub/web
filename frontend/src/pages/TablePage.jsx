@@ -7,8 +7,10 @@ import {
   Typography,
   Tag,
   Form,
+  Input,
   InputNumber,
   Select,
+  Space,
   Button,
   Popconfirm,
   Empty,
@@ -35,6 +37,9 @@ export default function TablePage() {
   const [tables, setTables] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchText, setSearchText] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [selectedTable, setSelectedTable] = useState(null);
   const [editingTable, setEditingTable] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -59,6 +64,27 @@ export default function TablePage() {
   useEffect(() => {
     void Promise.resolve().then(loadTables);
   }, [loadTables]);
+
+  const filteredTables = useMemo(() => {
+    const query = appliedSearch.trim().toLowerCase();
+    return tables.filter((table) => {
+      const matchesStatus = statusFilter === "all" || table.status === statusFilter;
+      if (!matchesStatus) return false;
+      if (!query) return true;
+
+      const tableNum = String(table.table_number || "");
+      const tableLabel = `table ${tableNum}`.toLowerCase();
+      const capacity = `${table.capacity || ""} seats`.toLowerCase();
+      const status = String(table.status || "").toLowerCase();
+
+      return (
+        tableNum.includes(query) ||
+        tableLabel.includes(query) ||
+        capacity.includes(query) ||
+        status.includes(query)
+      );
+    });
+  }, [tables, appliedSearch, statusFilter]);
 
   const selectedTableOrders = useMemo(() => {
     if (!selectedTable) return [];
@@ -105,17 +131,58 @@ export default function TablePage() {
 
   return (
     <div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
-        <Title level={2}>Tables</Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          Add Table
-        </Button>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+          marginBottom: 20,
+        }}
+      >
+        <Title level={2} style={{ margin: 0 }}>
+          Tables
+        </Title>
+        <Space wrap>
+          <Input.Search
+            allowClear
+            enterButton="Search"
+            placeholder="Search table #, capacity, status"
+            value={searchText}
+            onChange={(e) => {
+              const value = e.target.value;
+              setSearchText(value);
+              setAppliedSearch(value);
+            }}
+            onSearch={(value) => {
+              setSearchText(value);
+              setAppliedSearch(value);
+            }}
+            style={{ width: 270 }}
+          />
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            style={{ width: 150 }}
+            options={[
+              { value: "all", label: "All Statuses" },
+              ...["available", "occupied", "reserved"].map((value) => ({
+                value,
+                label: value,
+              })),
+            ]}
+          />
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            Add Table
+          </Button>
+        </Space>
       </div>
-      {tables.length === 0 && !loading ? (
+      {filteredTables.length === 0 && !loading ? (
         <Empty description="No tables found" />
       ) : (
         <Row gutter={[16, 16]}>
-          {tables.map((table) => (
+          {filteredTables.map((table) => (
             <Col xs={24} sm={12} md={8} lg={6} key={table.id}>
               <div style={{ position: "relative" }}>
                 <TableCard

@@ -21,9 +21,12 @@ class TableController extends Controller
         $limit = $request->query('limit',10);
 
     
-        $table = RestaurantTable::When($search, function($query , $search){
-            $query->where('table_number','like',"%{$search}%");
-        } )
+        $table = RestaurantTable::when($search, function ($query, $search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('status', 'like', "%{$search}%")
+                    ->orWhereRaw('CAST(table_number AS TEXT) like ?', ["%{$search}%"]);
+            });
+        })
 
         ->orderBy($sortBy, $sortDir)
 

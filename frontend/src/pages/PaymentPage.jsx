@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tag, Typography, message } from "antd";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import { createPayment, deletePayment, getPayments, updatePayment } from "../api/paymentApi.js";
@@ -14,6 +14,9 @@ export default function PaymentPage() {
   const [payments, setPayments] = useState([]);
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [searchText, setSearchText] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState(null);
   const [form] = Form.useForm();
@@ -35,6 +38,31 @@ export default function PaymentPage() {
   }, []);
 
   useEffect(() => { void Promise.resolve().then(loadData); }, [loadData]);
+
+  const filteredPayments = useMemo(() => {
+    const query = appliedSearch.trim().toLowerCase();
+    return payments.filter((payment) => {
+      const matchesStatus = statusFilter === "all" || payment.payment_status === statusFilter;
+      if (!matchesStatus) return false;
+      if (!query) return true;
+
+      const paymentId = String(payment.id || "");
+      const orderId = String(payment.order_id || "");
+      const method = String(payment.payment_method || "").toLowerCase();
+      const status = String(payment.payment_status || "").toLowerCase();
+      const txId = String(payment.transaction_id || "").toLowerCase();
+      const cleaned = query.replace(/^#/, "");
+
+      return (
+        paymentId.includes(cleaned) ||
+        orderId.includes(cleaned) ||
+        `#${orderId}`.includes(query) ||
+        method.includes(query) ||
+        status.includes(query) ||
+        txId.includes(query)
+      );
+    });
+  }, [payments, appliedSearch, statusFilter]);
 
   const openAdd = () => {
     setEditingPayment(null);
@@ -107,11 +135,47 @@ export default function PaymentPage() {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+          marginBottom: 20,
+        }}
+      >
         <Title level={2} style={{ margin: 0 }}>Payments</Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>Add Payment</Button>
+        <Space wrap>
+          <Input.Search
+            allowClear
+            enterButton="Search"
+            placeholder="Search order #, method, status, TXN"
+            value={searchText}
+            onChange={(e) => {
+              const value = e.target.value;
+              setSearchText(value);
+              setAppliedSearch(value);
+            }}
+            onSearch={(value) => {
+              setSearchText(value);
+              setAppliedSearch(value);
+            }}
+            style={{ width: 290 }}
+          />
+          <Select
+            value={statusFilter}
+            onChange={setStatusFilter}
+            style={{ width: 150 }}
+            options={[
+              { value: "all", label: "All Statuses" },
+              ...paymentStatuses.map((status) => ({ value: status, label: status })),
+            ]}
+          />
+          <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>Add Payment</Button>
+        </Space>
       </div>
-      <Table rowKey="id" loading={loading} columns={columns} dataSource={payments} pagination={{ pageSize: 10 }} />
+      <Table rowKey="id" loading={loading} columns={columns} dataSource={filteredPayments} pagination={{ pageSize: 10 }} />
       <Modal title={editingPayment ? "Edit Payment" : "Add Payment"} open={modalOpen} onCancel={() => setModalOpen(false)} onOk={savePayment} okText={editingPayment ? "Save Changes" : "Save Payment"} destroyOnClose>
         <Form form={form} layout="vertical">
           <Form.Item name="order_id" label="Order" rules={[{ required: true, message: "Select an order" }]}>
